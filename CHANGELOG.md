@@ -1,5 +1,11 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-30)
 
-- First version: models, collections, Carbon dates, `@ld` and the configuration
+First version:
+
+- Models show their attributes, unsaved changes and loaded relations, without running queries
+- Collections show only their items, and Carbon dates, intervals and periods only their value
+- The attributes in `$hidden` are not shown, like passwords and tokens
+- `@ld` dumps variables in Blade
+- Nothing is shown if `APP_DEBUG` is not enabled
