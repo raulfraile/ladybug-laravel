@@ -47,7 +47,7 @@ final class LadybugServiceProvider extends ServiceProvider
         }
         $ladybug->setInspectors(...$inspectors);
 
-        unset($options['inspectors'], $options['summaries']);
+        unset($options['inspectors']);
         /** @var array<string, mixed> $options */
         $ladybug->setOptions($options);
 

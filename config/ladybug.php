@@ -9,7 +9,7 @@ return [
     // Format of the helpers: html, console, text, json, xml, toon or llm. NULL to choose it automatically. @ld is always HTML.
     'format' => env('LADYBUG_FORMAT'),
 
-    // Shows only the attributes and the loaded relations of models, and the items of collections. With FALSE, everything.
+    // Shows only the relevant data of models, collections, dates, exceptions and other classes. With FALSE, everything.
     'summaries' => true,
 
     // Hides passwords, tokens, API keys and similar values, and also the attributes in $hidden of the models.
