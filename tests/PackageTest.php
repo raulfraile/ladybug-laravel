@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ladybug\Laravel\Tests;
+
+use Illuminate\Config\Repository;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
+use Ladybug\Dumper;
+use Ladybug\Laravel\LadybugServiceProvider;
+use Ladybug\Laravel\Tests\Models\Post;
+use Ladybug\Laravel\Tests\Models\User;
+use Orchestra\Testbench\TestCase;
+
+final class PackageTest extends TestCase
+{
+    #[\Override]
+    protected function getPackageProviders($app): array
+    {
+        return [LadybugServiceProvider::class];
+    }
+
+    #[\Override]
+    protected function defineEnvironment($app): void
+    {
+        $config = $app->make(Repository::class);
+        $config->set('database.default', 'testing');
+        $config->set('ladybug.silenced', false);
+        $config->set('ladybug.format', 'text');
+        $config->set('ladybug.inspectors', [MoneyInspector::class]);
+    }
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::create('users', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('password');
+            $table->string('recovery_codes')->nullable();
+            $table->date('born_at')->nullable();
+            $table->text('settings')->nullable();
+        });
+        Schema::create('posts', static function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->string('title');
+        });
+        $user = User::query()->create(['name' => 'Ana', 'password' => 's3cret', 'recovery_codes' => 'c0des', 'born_at' => '1990-05-04', 'settings' => ['theme' => 'dark']]);
+        $user->posts()->create(['title' => 'First']);
+        $user->posts()->create(['title' => 'Second']);
+    }
+
+    public function testModel(): void
+    {
+        $user = User::with('posts')->firstOrFail();
+        $before = serialize($user);
+        DB::enableQueryLog();
+        $dump = $this->dump($user);
+
+        self::assertStringContainsString('object('.User::class.")\n  >> Model\n  [table]: string(5) \"users\"\n  [attributes]: array(6)\n    [id]: int 1\n    [name]: string(3) \"Ana\"", $dump);
+        self::assertStringContainsString('[posts]: >> Collection (2)', $dump);
+        self::assertStringContainsString('"Second"', $dump);
+        self::assertStringNotContainsString('Properties', $dump);
+        self::assertStringNotContainsString('Methods', $dump);
+        self::assertStringNotContainsString('unsaved', $dump);
+        self::assertLessThan(40, substr_count($dump, "\n"));
+
+        // It only looks
+        self::assertSame([], DB::getQueryLog());
+        self::assertSame($before, serialize($user));
+    }
+
+    public function testSecrets(): void
+    {
+        $user = User::query()->firstOrFail();
+        $user->password = 'n3w';
+        foreach (['text', 'html', 'json', 'xml', 'toon', 'llm', 'console'] as $format) {
+            getLadybug()->setFormat($format);
+            $dump = $this->dump($user, collect(['api_key' => 'k3y', 'users' => [$user]]));
+            foreach (['s3cret', 'n3w', 'c0des', 'k3y'] as $secret) {
+                self::assertStringNotContainsString($secret, $dump, $format);
+            }
+            self::assertStringContainsString('Ana', $dump, $format);
+        }
+
+        getLadybug()->setOptions(['format' => 'text', 'hide_secrets' => false]);
+        self::assertStringContainsString('"c0des"', $this->dump($user));
+    }
+
+    public function testChanges(): void
+    {
+        $user = User::query()->firstOrFail();
+        $user->name = 'Eva';
+        self::assertStringContainsString("[unsaved changes, previous values]: array(1)\n    [name]: string(3) \"Ana\"", $this->dump($user));
+
+        $dump = $this->dump(new Post(['title' => 'New']));
+        self::assertStringContainsString('[exists]: bool false', $dump);
+        self::assertStringNotContainsString('unsaved', $dump);
+    }
+
+    public function testCollections(): void
+    {
+        self::assertStringContainsString(">> Collection (2)\n  [a]: int 1\n  [b]: int 2", $this->dump(collect(['a' => 1, 'b' => 2])));
+        self::assertStringContainsString('[title]: string(5) "First"', $this->dump(Post::all()));
+
+        getLadybug()->setOption('max_items', 2);
+        $dump = $this->dump(collect([10, 11, 12, 13]));
+        self::assertStringContainsString('int 11', $dump);
+        self::assertStringNotContainsString('int 12', $dump);
+        self::assertStringContainsString('2 more items', $dump);
+    }
+
+    public function testRecursion(): void
+    {
+        $user = User::with('posts')->firstOrFail();
+        $user->posts->each(static fn(Post $post): Post => $post->setRelation('user', $user));
+        self::assertStringContainsString('recursion', $this->dump($user));
+    }
+
+    public function testBlade(): void
+    {
+        View::addLocation(__DIR__.'/views');
+        for ($i = 0; $i < 2; $i++) {
+            // Not compiled the second time
+            $html = view('page', ['user' => User::query()->firstOrFail()])->render();
+            self::assertStringContainsString('page.blade.php:11', $html);
+            self::assertStringContainsString('page.blade.php:13', $html);
+            self::assertStringContainsString('@ld($verbatim)', $html);
+            self::assertStringContainsString('@ld($escaped)', $html);
+            self::assertStringNotContainsString('s3cret', $html);
+        }
+
+        $html = Blade::render('@ld($value)', ['value' => '<script>']);
+        self::assertStringContainsString('&lt;script&gt;', $html);
+        self::assertStringNotContainsString('<script>', $html);
+        self::assertSame('', Blade::render('@ld()'));
+        self::assertSame('text', getLadybug()->getFormat()?->value);
+
+        getLadybug()->setOption('silenced', true);
+        self::assertSame('', Blade::render('@ld($value)', ['value' => 1]));
+    }
+
+    public function testConfiguration(): void
+    {
+        self::assertSame(getLadybug(), $this->app?->make(Dumper::class));
+        self::assertStringContainsString('"5 EUR"', $this->dump(new Money(5)));
+        self::assertStringNotContainsString('Properties', $this->dump(new Money(5)));
+
+        config(['ladybug.summaries' => false]);
+        new LadybugServiceProvider($this->app)->boot($this->app, $this->app->make('config'), getLadybug());
+        self::assertStringContainsString('Methods', $this->dump(new Post()));
+    }
+
+    public function testSilencedInProduction(): void
+    {
+        $previous = $_ENV['APP_DEBUG'] ?? null;
+        foreach (['false' => true, 'true' => false] as $debug => $silenced) {
+            $_ENV['APP_DEBUG'] = $_SERVER['APP_DEBUG'] = $debug;
+            self::assertSame($silenced, (require __DIR__.'/../config/ladybug.php')['silenced']);
+        }
+        unset($_ENV['APP_DEBUG'], $_SERVER['APP_DEBUG']);
+        if (null !== $previous) {
+            $_ENV['APP_DEBUG'] = $_SERVER['APP_DEBUG'] = $previous;
+        }
+    }
+
+    private function dump(mixed ...$variables): string
+    {
+        return getLadybug()->dump(...$variables);
+    }
+}

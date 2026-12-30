@@ -1,0 +1,54 @@
+# Ladybug for Laravel
+
+[Ladybug](https://github.com/raulfraile/ladybug) dumps variables in a readable way. This package shows Eloquent models and
+collections without the internal properties of Laravel, and adds `@ld` to Blade.
+
+> First version, not published. It needs `SummaryNode`, which is not in any version of Ladybug yet.
+
+```
+object(App\Models\User)
+  >> Model
+  [table]: string(5) "users"
+  [attributes]: array(4)
+    [id]: int 1
+    [name]: string(9) "Ana Maria"
+    [password]: hidden
+    [born_at]: string(19) "1990-05-04 00:00:00"
+  [unsaved changes, previous values]: array(1)
+    [name]: string(3) "Ana"
+  [relations]: >> Relations
+    [posts]: >> Collection (2)
+      ...
+```
+
+## Usage
+
+```php
+ld($user);  // Dumps
+ldd($user); // Dumps and stops
+```
+
+```blade
+@ld($user, $posts)
+```
+
+- **Models:** the attributes as they are in the database, the changes that are not saved, and the relations that are already
+  loaded. It does not run queries, accessors nor casts
+- **Secrets:** passwords, tokens and the attributes in `$hidden` are not shown
+- **Collections:** only their items. Lazy collections are not read
+- **Production:** without `APP_DEBUG`, a forgotten `ld()` or `ldd()` does nothing
+
+## Configuration
+
+```bash
+php artisan vendor:publish --tag=ladybug-config
+```
+
+All the options are explained in `config/ladybug.php`. With `'summaries' => false`, models and collections show everything.
+
+## Comparison with dd()
+
+```bash
+php examples/compare.php --text
+php examples/compare.php > compare.html
+```
