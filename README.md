@@ -1,9 +1,13 @@
-# Ladybug for Laravel
+<p align="center">
+  <img src="doc/images/logo.svg" width="128" height="128" alt="">
+</p>
 
-[Ladybug](https://github.com/raulfraile/ladybug) dumps variables in a readable way. This package shows Eloquent models and
-collections, and Carbon dates, without the internal properties of Laravel, and adds `@ld` to Blade.
+<h1 align="center">Ladybug for Laravel</h1>
 
-> First version, not published.
+[Ladybug](https://github.com/raulfraile/ladybug) dumps variables in a readable way. This package shows Eloquent models,
+collections and Carbon dates without the internal properties of Laravel, and adds `@ld` to Blade.
+
+Requires PHP 8.4 and Laravel 12 or 13. Until version 1.0, the configuration and the output may change.
 
 ```
 object(App\Models\User)
@@ -20,6 +24,15 @@ object(App\Models\User)
     [posts]: >> Collection (2)
       ...
 ```
+
+## Installation
+
+```bash
+composer require raulfraile/ladybug-laravel
+```
+
+Laravel finds the package by itself. If you install it with `--dev`, `ld()` does not exist in production, so a forgotten call
+would be an error instead of doing nothing.
 
 ## Usage
 
@@ -53,3 +66,7 @@ All the options are explained in `config/ladybug.php`. With `'summaries' => fals
 php examples/compare.php --text
 php examples/compare.php > compare.html
 ```
+
+## License
+
+Released under the MIT License. See the [LICENSE](LICENSE) file for details.
