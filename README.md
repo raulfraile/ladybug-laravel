@@ -9,21 +9,11 @@ collections and Carbon dates without the internal properties of Laravel, and add
 
 Requires PHP 8.4 and Laravel 12 or 13. Until version 1.0, the configuration and the output may change.
 
+```php
+ld($user);
 ```
-object(App\Models\User)
-  >> Model
-  [table]: string(5) "users"
-  [attributes]: array(4)
-    [id]: int 1
-    [name]: string(9) "Ana Maria"
-    [password]: hidden
-    [born_at]: string(19) "1990-05-04 00:00:00"
-  [unsaved changes, previous values]: array(1)
-    [name]: string(3) "Ana"
-  [relations]: >> Relations
-    [posts]: >> Collection (2)
-      ...
-```
+
+![User model with its attributes, the password hidden, an unsaved change and two orders](doc/images/model.png)
 
 ## Installation
 
@@ -51,6 +41,8 @@ without changing the page:
 ```php
 ladybug_log($user, $posts); // In Blade, @ladybug_log($user, $posts)
 ```
+
+![Ladybug tab in Laravel Debugbar, below a page with orders](doc/images/debugbar.png)
 
 If Debugbar is not installed or enabled, it does nothing.
 
