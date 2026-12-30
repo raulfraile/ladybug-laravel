@@ -61,6 +61,28 @@ If Debugbar is not installed or enabled, it does nothing.
 - **Dates:** the date and time zone of Carbon, also its intervals and periods
 - **Production:** without `APP_DEBUG`, a forgotten `ld()` or `ldd()` does nothing
 
+## AI assistants
+
+An assistant can log a variable with `ladybug_log()`, repeat the request, and read its value in the console:
+
+```bash
+php artisan ladybug:logged                # The last request that logged something
+php artisan ladybug:logged --format=toon  # llm (by default), toon or text
+```
+
+```
+GET /orders/7 2026-01-02 10:00:00 01KDZ...
+
+app/Http/Controllers/OrderController.php:25
+App\Models\Order{table:"orders",attributes:{id:7,total:"12.50",api_token:(hidden)}}
+```
+
+It needs Laravel Debugbar 4. With [Laravel Boost](https://github.com/laravel/boost), `php artisan boost:install` also offers a
+skill that explains it to the assistant.
+
+Passwords, tokens and the attributes in `$hidden` are not shown, but **other personal data, such as names and emails, is**, and
+the assistant sends what it reads to its provider.
+
 ## Configuration
 
 ```bash

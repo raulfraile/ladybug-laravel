@@ -21,16 +21,15 @@ final class DebugbarCollector extends DataCollector implements Renderable, Asset
     private const string CSS = 'div.phpdebugbar .ladybug{flex:1;min-width:0;margin:5px}'
         .'div.phpdebugbar .ladybug span:not(.lb-note),div.phpdebugbar .ladybug a{font-weight:inherit}';
 
-    /** @var list<string> HTML of each call */
+    /** Those of the command ladybug:logged. The others take much more space */
+    public const array FORMATS = ['llm', 'toon', 'text'];
+
+    /** @var list<array{html: string, location: string|null, formats: array<string, string>}> */
     private array $dumps = [];
 
     public function log(mixed ...$variables): void
     {
-        $ladybug = clone getLadybug();
-        $ladybug->setFormat('html');
-        $ladybug->registerHelper(self::class.'::log');
-        $ladybug->registerHelper('ladybug_log');
-        $this->add($ladybug->dump(...$variables));
+        $this->logAt(Location::detect([strtolower(self::class.'::log'), 'ladybug_log']), ...$variables);
     }
 
     /**
@@ -39,20 +38,28 @@ final class DebugbarCollector extends DataCollector implements Renderable, Asset
     public function logAt(?Location $location, mixed ...$variables): void
     {
         $ladybug = clone getLadybug();
-        $ladybug->setFormat('html');
-        $this->add($ladybug->dumpAt($location, ...$variables));
-    }
-
-    private function add(string $dump): void
-    {
-        // Empty if Ladybug is silenced
-        if ('' !== $dump) {
-            $this->dumps[] = $dump;
+        foreach (['log', 'logAt'] as $method) {
+            $ladybug->registerHelper(self::class.'::'.$method);
         }
+        $ladybug->registerHelper('ladybug_log');
+
+        $ladybug->setFormat('html');
+        $html = $ladybug->dumpAt($location, ...$variables);
+        // Empty if Ladybug is silenced
+        if ('' === $html) {
+            return;
+        }
+
+        $formats = [];
+        foreach (self::FORMATS as $format) {
+            $ladybug->setFormat($format);
+            $formats[$format] = $ladybug->dumpAt(null, ...$variables);
+        }
+        $this->dumps[] = ['html' => $html, 'location' => null !== $location ? (string) $location : null, 'formats' => $formats];
     }
 
     /**
-     * @return array{count: int, messages: list<array{message: null, message_html: string, is_string: false}>}
+     * @return array{count: int, messages: list<array{message: null, message_html: string, is_string: false, location: string|null, formats: array<string, string>}>}
      */
     #[\Override]
     public function collect(): array
@@ -60,7 +67,13 @@ final class DebugbarCollector extends DataCollector implements Renderable, Asset
         return [
             'count' => count($this->dumps),
             'messages' => array_map(
-                static fn(string $dump): array => ['message' => null, 'message_html' => $dump, 'is_string' => false],
+                static fn(array $dump): array => [
+                    'message' => null,
+                    'message_html' => $dump['html'],
+                    'is_string' => false,
+                    'location' => $dump['location'],
+                    'formats' => $dump['formats'],
+                ],
                 $this->dumps,
             ),
         ];

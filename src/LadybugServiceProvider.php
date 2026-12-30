@@ -11,6 +11,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use Ladybug\Dumper;
 use Ladybug\Inspector\Inspector;
+use Ladybug\Laravel\Console\LoggedCommand;
 use Ladybug\Laravel\Inspector\CarbonInspector;
 use Ladybug\Laravel\Inspector\CollectionInspector;
 use Ladybug\Laravel\Inspector\ModelInspector;
@@ -46,6 +47,10 @@ final class LadybugServiceProvider extends ServiceProvider
     public function boot(Application $app, Repository $config, Dumper $ladybug): void
     {
         $this->publishes([__DIR__.'/../config/ladybug.php' => $app->configPath('ladybug.php')], 'ladybug-config');
+
+        if ($app->runningInConsole() && class_exists(LaravelDebugbar::class)) {
+            $this->commands([LoggedCommand::class]);
+        }
 
         $options = $config->get('ladybug');
         $options = is_array($options) ? $options : [];

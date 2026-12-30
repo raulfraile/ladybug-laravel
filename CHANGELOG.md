@@ -3,6 +3,8 @@
 ## 0.2.0 (unreleased)
 
 - Tab in Laravel Debugbar 4 with the variables of `ladybug_log()` and `@ladybug_log`
+- Command `ladybug:logged`, which prints the variables of the last request in a compact format, and a skill of Laravel Boost so
+  that AI assistants use it
 
 ## 0.1.0 (2026-12-30)
 
