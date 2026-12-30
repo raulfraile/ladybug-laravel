@@ -39,3 +39,8 @@ jobs:
             - run: composer analyse
             - run: composer cs
               if: matrix.php == '8.4' && matrix.laravel == '13'
+            # Debugbar is optional. Last, as it changes the installed packages
+            - run: |
+                  composer remove --dev --no-interaction --no-progress fruitcake/laravel-debugbar
+                  vendor/bin/phpunit --exclude-group=debugbar
+              if: matrix.php == '8.4'

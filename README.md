@@ -9,21 +9,11 @@ collections and Carbon dates without the internal properties of Laravel, and add
 
 Requires PHP 8.4 and Laravel 12 or 13. Until version 1.0, the configuration and the output may change.
 
+```php
+ld($user);
 ```
-object(App\Models\User)
-  >> Model
-  [table]: string(5) "users"
-  [attributes]: array(4)
-    [id]: int 1
-    [name]: string(9) "Ana Maria"
-    [password]: hidden
-    [born_at]: string(19) "1990-05-04 00:00:00"
-  [unsaved changes, previous values]: array(1)
-    [name]: string(3) "Ana"
-  [relations]: >> Relations
-    [posts]: >> Collection (2)
-      ...
-```
+
+![User model with its attributes, the password hidden, an unsaved change and two orders](doc/images/model.png)
 
 ## Installation
 
@@ -45,12 +35,45 @@ ldd($user); // Dumps and stops
 @ld($user, $posts)
 ```
 
+With [Laravel Debugbar](https://github.com/fruitcake/laravel-debugbar) 4, you can also see the variables in its Ladybug tab,
+without changing the page:
+
+```php
+ladybug_log($user, $posts); // In Blade, @ladybug_log($user, $posts)
+```
+
+![Ladybug tab in Laravel Debugbar, below a page with orders](doc/images/debugbar.png)
+
+If Debugbar is not installed or enabled, it does nothing.
+
 - **Models:** the attributes as they are in the database, the changes that are not saved, and the relations that are already
   loaded. It does not run queries, accessors nor casts
 - **Secrets:** passwords, tokens and the attributes in `$hidden` are not shown
 - **Collections:** only their items. Lazy collections are not read
 - **Dates:** the date and time zone of Carbon, also its intervals and periods
 - **Production:** without `APP_DEBUG`, a forgotten `ld()` or `ldd()` does nothing
+
+## AI assistants
+
+An assistant can log a variable with `ladybug_log()`, repeat the request, and read its value in the console:
+
+```bash
+php artisan ladybug:logged                # The last request that logged something
+php artisan ladybug:logged --format=toon  # llm (by default), toon or text
+```
+
+```
+GET /orders/7 2026-01-02 10:00:00 01KDZ...
+
+app/Http/Controllers/OrderController.php:25
+App\Models\Order{table:"orders",attributes:{id:7,total:"12.50",api_token:(hidden)}}
+```
+
+It needs Laravel Debugbar 4. With [Laravel Boost](https://github.com/laravel/boost), `php artisan boost:install` also offers a
+skill that explains it to the assistant.
+
+Passwords, tokens and the attributes in `$hidden` are not shown, but **other personal data, such as names and emails, is**, and
+the assistant sends what it reads to its provider.
 
 ## Configuration
 

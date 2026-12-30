@@ -7,25 +7,33 @@ namespace Ladybug\Laravel\Tests;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Carbon\CarbonPeriod;
+use Fruitcake\LaravelDebugbar\LaravelDebugbar;
+use Fruitcake\LaravelDebugbar\ServiceProvider as DebugbarServiceProvider;
 use Illuminate\Config\Repository;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Ladybug\Dumper;
+use Ladybug\Laravel\DebugbarCollector;
 use Ladybug\Laravel\LadybugServiceProvider;
 use Ladybug\Laravel\Tests\Models\Post;
 use Ladybug\Laravel\Tests\Models\User;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 final class PackageTest extends TestCase
 {
     #[\Override]
     protected function getPackageProviders($app): array
     {
-        return [LadybugServiceProvider::class];
+        return class_exists(DebugbarServiceProvider::class)
+            ? [LadybugServiceProvider::class, DebugbarServiceProvider::class]
+            : [LadybugServiceProvider::class];
     }
 
     #[\Override]
@@ -178,6 +186,106 @@ final class PackageTest extends TestCase
 
         getLadybug()->setOption('silenced', true);
         self::assertSame('', Blade::render('@ld($value)', ['value' => 1]));
+    }
+
+    #[Group('debugbar')]
+    public function testDebugbar(): void
+    {
+        $debugbar = $this->app?->make(LaravelDebugbar::class);
+        self::assertInstanceOf(LaravelDebugbar::class, $debugbar);
+        // It is disabled in the console
+        ladybug_log('ignored');
+        $debugbar->enable();
+        $collector = $debugbar->getCollector('ladybug');
+        self::assertInstanceOf(DebugbarCollector::class, $collector);
+        self::assertSame(0, $collector->collect()['count']);
+
+        ladybug_log(User::query()->firstOrFail(), '<script>');
+        $line = __LINE__ - 1;
+        self::assertSame('', Blade::render('@ladybug_log($value)', ['value' => 'blade']));
+        View::addLocation(__DIR__.'/views');
+        self::assertSame("<p></p>\n", view('log')->render());
+
+        ['count' => $count, 'messages' => $messages] = $collector->collect();
+        self::assertSame(3, $count);
+        $html = $messages[0]['message_html'];
+        self::assertStringContainsString('PackageTest.php:'.$line, $html);
+        self::assertStringContainsString('&lt;script&gt;', $html);
+        self::assertStringNotContainsString('<script>', $html);
+        self::assertStringNotContainsString('s3cret', $html);
+        self::assertStringContainsString('blade', $messages[1]['message_html']);
+        self::assertStringContainsString('log.blade.php:1', $messages[2]['message_html']);
+        // The format of the helpers does not change
+        self::assertSame('text', getLadybug()->getFormat()?->value);
+
+        getLadybug()->setOption('silenced', true);
+        ladybug_log(1);
+        self::assertSame(3, $collector->collect()['count']);
+
+        $debugbar->reset();
+        self::assertSame(0, $collector->collect()['count']);
+    }
+
+    #[Group('debugbar')]
+    public function testLoggedCommand(): void
+    {
+        $storage = new MemoryStorage();
+        $debugbar = $this->app?->make(LaravelDebugbar::class);
+        self::assertInstanceOf(LaravelDebugbar::class, $debugbar);
+        $debugbar->enable();
+        $debugbar->setStorage($storage);
+        $run = function (array $options = []): array {
+            $output = new BufferedOutput();
+
+            return [Artisan::call('ladybug:logged', $options, $output), $output->fetch()];
+        };
+        self::assertSame(1, $run()[0]);
+
+        ladybug_log(User::query()->firstOrFail(), '<error>x</error>');
+        $line = __LINE__ - 1;
+        $collector = $debugbar->getCollector('ladybug');
+        self::assertInstanceOf(DebugbarCollector::class, $collector);
+        $meta = ['method' => 'GET', 'datetime' => '2026-01-02 10:00:00'];
+        $storage->save('old', ['__meta' => ['id' => 'old', 'uri' => '/old'] + $meta, 'ladybug' => $collector->collect()]);
+        $storage->save('new', ['__meta' => ['id' => 'new', 'uri' => '/new'] + $meta, 'ladybug' => ['count' => 0, 'messages' => []]]);
+
+        // The last one did not log anything
+        [$code, $llm] = $run();
+        self::assertSame(0, $code);
+        self::assertStringStartsWith("GET /old 2026-01-02 10:00:00 old\n\n", $llm);
+        self::assertStringContainsString('PackageTest.php:'.$line."\n".User::class.'{table:"users",attributes:{id:1,name:"Ana",password:(hidden)', $llm);
+        self::assertStringContainsString('"<error>x</error>"', $llm);
+        self::assertStringNotContainsString('s3cret', $llm);
+        self::assertStringNotContainsString('<div', $llm);
+
+        self::assertSame($llm, $run(['id' => 'old', '--format' => 'llm'])[1]);
+        self::assertStringContainsString('>> Model', $run(['--format' => 'text'])[1]);
+        self::assertStringNotContainsString(User::class, $run(['--format' => 'toon'])[1]);
+        self::assertSame(0, $run(['--uri' => '/old'])[0]);
+        self::assertSame(1, $run(['--uri' => '/other'])[0]);
+        self::assertSame(1, $run(['id' => 'new'])[0]);
+        [$code, $error] = $run(['--format' => 'html']);
+        self::assertSame(2, $code);
+        self::assertStringContainsString('llm, toon, text', $error);
+    }
+
+    #[Group('debugbar')]
+    public function testDebugbarTabCanBeRemoved(): void
+    {
+        $config = new Repository(['debugbar' => ['custom_collectors' => ['Other' => true, DebugbarCollector::class => false]]]);
+        $this->app?->instance('config', $config);
+        $this->app?->instance(Repository::class, $config);
+        new LadybugServiceProvider($this->app)->register();
+
+        self::assertSame(['Other' => true, DebugbarCollector::class => false], $config->get('debugbar.custom_collectors'));
+    }
+
+    public function testLogWithoutDebugbar(): void
+    {
+        // Not enabled in the console. CI also runs it without Debugbar installed
+        $this->expectOutputString('');
+        ladybug_log(1);
+        self::assertSame('', Blade::render('@ladybug_log(1)'));
     }
 
     public function testConfiguration(): void

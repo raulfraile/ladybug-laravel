@@ -30,14 +30,21 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.90",
+        "fruitcake/laravel-debugbar": "^4.0",
         "orchestra/testbench": "^10.0 || ^11.0",
         "phpstan/phpstan": "^2.0",
         "phpstan/phpstan-phpunit": "^2.0"
     },
+    "suggest": {
+        "fruitcake/laravel-debugbar": "To see the variables of ladybug_log() in its own tab (version 4)"
+    },
     "autoload": {
         "psr-4": {
             "Ladybug\\Laravel\\": "src/"
-        }
+        },
+        "files": [
+            "src/helpers.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
@@ -57,7 +64,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.2.x-dev"
         }
     }
 }
