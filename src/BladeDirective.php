@@ -8,14 +8,14 @@ use Illuminate\View\Compilers\BladeCompiler;
 use Ladybug\Location;
 
 /**
- * Directive "@ld", which shows the file and line of the template, instead of those of its compiled PHP file.
+ * Directives "@ld" and "@ladybug_log", which show the file and line of the template, instead of those of its compiled PHP file.
  *
  * @internal
  */
 final class BladeDirective
 {
     /** Blade does not process them. The last alternative captures the directive, unless it is escaped with another @ */
-    private const string PATTERN = '/@verbatim.*?@endverbatim|\{\{--.*?--\}\}|@php(?!\s*\().*?@endphp|<\?php.*?\?>|(?<!@)(@ld)(?=\s*\()/s';
+    private const string PATTERN = '/@verbatim.*?@endverbatim|\{\{--.*?--\}\}|@php(?!\s*\().*?@endphp|<\?php.*?\?>|(?<!@)(@ld|@ladybug_log)(?=\s*\()/s';
 
     /** @var list<int> Lines of the directives of the current template that are not compiled yet */
     private array $lines = [];
@@ -29,7 +29,8 @@ final class BladeDirective
 
             return $template;
         });
-        $this->blade->directive('ld', $this->compile(...));
+        $this->blade->directive('ld', fn(?string $expression): string => $this->compile('dump', $expression));
+        $this->blade->directive('ladybug_log', fn(?string $expression): string => $this->compile('log', $expression));
     }
 
     /**
@@ -43,7 +44,17 @@ final class BladeDirective
         return $ladybug->dumpAt(null !== $file ? new Location($file, $line) : null, ...$variables);
     }
 
-    private function compile(?string $expression): string
+    /**
+     * Called by the compiled templates.
+     */
+    public static function log(?string $file, int $line, mixed ...$variables): string
+    {
+        Log::collector()?->logAt(null !== $file ? new Location($file, $line) : null, ...$variables);
+
+        return '';
+    }
+
+    private function compile(string $method, ?string $expression): string
     {
         // Blade compiles them in order
         $line = array_shift($this->lines);
@@ -51,8 +62,9 @@ final class BladeDirective
         $path = $this->blade->getPath();
 
         return null === $expression || '' === trim($expression) ? '' : sprintf(
-            '<?php echo \%s::dump(%s, %d, %s); ?>',
+            '<?php echo \%s::%s(%s, %d, %s); ?>',
             self::class,
+            $method,
             null === $line ? 'null' : var_export($path, true),
             $line ?? 0,
             $expression,

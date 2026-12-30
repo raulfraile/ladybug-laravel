@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ladybug\Laravel;
 
+use Fruitcake\LaravelDebugbar\LaravelDebugbar;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
@@ -25,6 +26,21 @@ final class LadybugServiceProvider extends ServiceProvider
         $this->callAfterResolving('blade.compiler', static function (BladeCompiler $blade): void {
             new BladeDirective($blade)->register();
         });
+        $this->registerDebugbar($this->app->make(Repository::class));
+    }
+
+    /**
+     * Adds the tab before Debugbar starts. To remove it, set it to false in debugbar.custom_collectors.
+     */
+    private function registerDebugbar(Repository $config): void
+    {
+        if (!class_exists(LaravelDebugbar::class)) {
+            return;
+        }
+
+        $this->app->singleton(DebugbarCollector::class);
+        $collectors = $config->get('debugbar.custom_collectors');
+        $config->set('debugbar.custom_collectors', (is_array($collectors) ? $collectors : []) + [DebugbarCollector::class => true]);
     }
 
     public function boot(Application $app, Repository $config, Dumper $ladybug): void

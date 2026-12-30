@@ -45,6 +45,15 @@ ldd($user); // Dumps and stops
 @ld($user, $posts)
 ```
 
+With [Laravel Debugbar](https://github.com/fruitcake/laravel-debugbar) 4, you can also see the variables in its Ladybug tab,
+without changing the page:
+
+```php
+ladybug_log($user, $posts); // In Blade, @ladybug_log($user, $posts)
+```
+
+If Debugbar is not installed or enabled, it does nothing.
+
 - **Models:** the attributes as they are in the database, the changes that are not saved, and the relations that are already
   loaded. It does not run queries, accessors nor casts
 - **Secrets:** passwords, tokens and the attributes in `$hidden` are not shown

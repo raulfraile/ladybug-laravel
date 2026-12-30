@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Tab in Laravel Debugbar 4 with the variables of `ladybug_log()` and `@ladybug_log`
+
 ## 0.1.0 (2026-12-30)
 
 First version:
