@@ -2,4 +2,4 @@
 
 ## 0.1.0 (unreleased)
 
-- First version: models, collections, `@ld` and the configuration
+- First version: models, collections, Carbon dates, `@ld` and the configuration

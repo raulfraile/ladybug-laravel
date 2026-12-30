@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Ladybug\Laravel\Tests;
 
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterval;
+use Carbon\CarbonPeriod;
 use Illuminate\Config\Repository;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -117,6 +121,35 @@ final class PackageTest extends TestCase
         self::assertStringContainsString('2 more items', $dump);
     }
 
+    public function testCarbon(): void
+    {
+        $date = Carbon::parse('2026-01-02 10:00', 'Europe/Madrid');
+        $summary = "\n  >> Date\n  [date]: string(32) \"2026-01-02T10:00:00.000000+01:00\"\n  [timezone]: string(13) \"Europe/Madrid\"\n";
+        $values = [
+            'object('.Carbon::class.')'.$summary => $date,
+            'object('.CarbonImmutable::class.')'.$summary => $date->toImmutable(),
+            ">> Interval\n  [interval]: string(14) \"1 day 12 hours\"\n" => CarbonInterval::create(days: 1, hours: 12),
+            '"- 3 days"' => CarbonInterval::days(3)->invert(),
+            '"0 seconds"' => CarbonInterval::create(0),
+            "[start]: string(32) \"2026-01-01T00:00:00.000000+00:00\"\n  [end]: string(32) \"2026-01-05T00:00:00.000000+00:00\"\n  [interval]: string(5) \"1 day\"" => CarbonPeriod::create('2026-01-01', '2026-01-05'),
+            "[recurrences]: int 3\n  [interval]: string(7) \"14 days\"" => CarbonPeriod::create('2026-01-01', '2 weeks', 3),
+        ];
+        foreach ($values as $expected => $value) {
+            $before = serialize($value);
+            $dump = $this->dump($value);
+            self::assertStringContainsString($expected, $dump);
+            self::assertStringNotContainsString('Properties', $dump);
+            self::assertStringNotContainsString('Methods', $dump);
+            self::assertSame($before, serialize($value));
+        }
+
+        // Neither changed by the language nor by the format of the application
+        Carbon::setLocale('es');
+        self::assertStringContainsString('"3 days"', $this->dump(CarbonInterval::days(3)));
+        self::assertStringContainsString('2026-01-02T10:00', $this->dump(collect([$date])));
+        Carbon::setLocale('en');
+    }
+
     public function testRecursion(): void
     {
         $user = User::with('posts')->firstOrFail();
@@ -156,6 +189,7 @@ final class PackageTest extends TestCase
         config(['ladybug.summaries' => false]);
         new LadybugServiceProvider($this->app)->boot($this->app, $this->app->make('config'), getLadybug());
         self::assertStringContainsString('Methods', $this->dump(new Post()));
+        self::assertStringContainsString('Methods', $this->dump(Carbon::now()));
     }
 
     public function testSilencedInProduction(): void

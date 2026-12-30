@@ -25,6 +25,7 @@
         "illuminate/database": "^12.0 || ^13.0",
         "illuminate/support": "^12.0 || ^13.0",
         "illuminate/view": "^12.0 || ^13.0",
+        "nesbot/carbon": "^3.8",
         "raulfraile/ladybug": "^2.2"
     },
     "require-dev": {
@@ -55,17 +56,5 @@
                 "Ladybug\\Laravel\\LadybugServiceProvider"
             ]
         }
-    },
-    "repositories": [
-        {
-            "type": "path",
-            "url": "../ladybug-summary",
-            "options": {
-                "symlink": false,
-                "versions": {
-                    "raulfraile/ladybug": "2.2.0"
-                }
-            }
-        }
-    ]
+    }
 }

@@ -1,9 +1,9 @@
 # Ladybug for Laravel
 
 [Ladybug](https://github.com/raulfraile/ladybug) dumps variables in a readable way. This package shows Eloquent models and
-collections without the internal properties of Laravel, and adds `@ld` to Blade.
+collections, and Carbon dates, without the internal properties of Laravel, and adds `@ld` to Blade.
 
-> First version, not published. It needs `SummaryNode`, which is not in any version of Ladybug yet.
+> First version, not published.
 
 ```
 object(App\Models\User)
@@ -36,6 +36,7 @@ ldd($user); // Dumps and stops
   loaded. It does not run queries, accessors nor casts
 - **Secrets:** passwords, tokens and the attributes in `$hidden` are not shown
 - **Collections:** only their items. Lazy collections are not read
+- **Dates:** the date and time zone of Carbon, also its intervals and periods
 - **Production:** without `APP_DEBUG`, a forgotten `ld()` or `ldd()` does nothing
 
 ## Configuration
@@ -44,7 +45,7 @@ ldd($user); // Dumps and stops
 php artisan vendor:publish --tag=ladybug-config
 ```
 
-All the options are explained in `config/ladybug.php`. With `'summaries' => false`, models and collections show everything.
+All the options are explained in `config/ladybug.php`. With `'summaries' => false`, models, collections and dates show everything.
 
 ## Comparison with dd()
 

@@ -10,6 +10,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use Ladybug\Dumper;
 use Ladybug\Inspector\Inspector;
+use Ladybug\Laravel\Inspector\CarbonInspector;
 use Ladybug\Laravel\Inspector\CollectionInspector;
 use Ladybug\Laravel\Inspector\ModelInspector;
 
@@ -43,7 +44,7 @@ final class LadybugServiceProvider extends ServiceProvider
         }
         if (false !== ($options['summaries'] ?? true)) {
             // After the others, which have priority
-            array_push($inspectors, new ModelInspector($ladybug), new CollectionInspector($ladybug));
+            array_push($inspectors, new ModelInspector($ladybug), new CollectionInspector($ladybug), new CarbonInspector());
         }
         $ladybug->setInspectors(...$inspectors);
 

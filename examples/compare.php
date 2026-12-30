@@ -11,6 +11,7 @@ require __DIR__.'/../vendor/autoload.php';
 use Illuminate\Database\Capsule\Manager;
 use Illuminate\Database\Schema\Blueprint;
 use Ladybug\Dumper;
+use Ladybug\Laravel\Inspector\CarbonInspector;
 use Ladybug\Laravel\Inspector\CollectionInspector;
 use Ladybug\Laravel\Inspector\ModelInspector;
 use Ladybug\Laravel\Tests\Models\User;
@@ -41,10 +42,10 @@ foreach (['Ana', 'Luis'] as $name) {
 }
 $user = User::with('posts')->firstOrFail();
 $user->name = 'Ana Maria';
-$values = ['A user with two posts, and a change that is not saved' => $user, 'User::all()' => User::all()];
+$values = ['A user with two posts, and a change that is not saved' => $user, 'User::all()' => User::all(), '$user->born_at' => $user->born_at];
 
 $ladybug = new Dumper();
-$ladybug->setInspectors(new ModelInspector($ladybug), new CollectionInspector($ladybug));
+$ladybug->setInspectors(new ModelInspector($ladybug), new CollectionInspector($ladybug), new CarbonInspector());
 $cloner = new VarCloner();
 
 if (in_array('--text', $argv, true)) {
